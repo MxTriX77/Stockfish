@@ -1114,6 +1114,9 @@ Value Search::Worker::search(
 
             undo_move(pos, move);
 
+            if (threads.stop.load(std::memory_order_relaxed))
+                return VALUE_ZERO;
+
             if (value >= probCutBeta)
             {
                 // Save ProbCut data into transposition table
@@ -1279,6 +1282,9 @@ moves_loop:  // When in check, search starts here
             value = search<NonPV>(pos, ss, singularBeta - 1, singularBeta, singularDepth, cutNode);
             ss->excludedMove = Move::none();
 
+            if (threads.stop.load(std::memory_order_relaxed))
+                return VALUE_ZERO;
+
             if (value < singularBeta)
             {
                 int corrValAdj   = std::abs(correctionValue) / 198368;
@@ -1416,7 +1422,8 @@ moves_loop:  // When in check, search starts here
                     value = -search<NonPV>(pos, ss + 1, -(alpha + 1), -alpha, newDepth, !cutNode);
 
                 // Post LMR continuation history updates
-                update_continuation_histories(ss, movedPiece, move.to_sq(), 1334);
+                if (!threads.stop.load(std::memory_order_relaxed))
+                    update_continuation_histories(ss, movedPiece, move.to_sq(), 1334);
             }
         }
 
