@@ -23,6 +23,7 @@
 #include <fstream>
 #include <iostream>
 #include <optional>
+#include <string>
 #include <type_traits>
 #include <vector>
 #include <filesystem>
@@ -233,13 +234,9 @@ NnueEvalTrace Network::trace_evaluate(const Position&    pos,
 
 void Network::load_external(const fs::path& dir, const fs::path& evalfilePath, EvalFile& evalFile) {
     std::ifstream stream(dir / evalfilePath, std::ios::binary);
-    auto          description = load(stream);
 
-    if (description.has_value())
-    {
-        evalFile.current        = evalfilePath;
-        evalFile.netDescription = description.value();
-    }
+    if (load(stream))
+        evalFile.current = evalfilePath;
 }
 
 
@@ -262,24 +259,19 @@ void Network::load_internal(EvalFile& evalFile) {
                         usize(gEmbeddedNNUESize));
 
     std::istream stream(&buffer);
-    auto         description = load(stream);
 
-    if (description.has_value())
-    {
-        evalFile.current        = evalFile.defaultName;
-        evalFile.netDescription = description.value();
-    }
+    if (load(stream))
+        evalFile.current = evalFile.defaultName;
 }
 
 
 void Network::initialize() { initialized = true; }
 
 
-std::optional<std::string> Network::load(std::istream& stream) {
+bool Network::load(std::istream& stream) {
     initialize();
-    std::string description;
 
-    return read_parameters(stream, description) ? std::make_optional(description) : std::nullopt;
+    return read_parameters(stream);
 }
 
 
@@ -297,7 +289,7 @@ usize Network::get_content_hash() const {
 }
 
 // Read network header
-bool Network::read_header(std::istream& stream, u32* hashValue, std::string* desc) const {
+bool Network::read_header(std::istream& stream, u32* hashValue) const {
     u32 version, size;
 
     version    = read_little_endian<u32>(stream);
@@ -306,27 +298,15 @@ bool Network::read_header(std::istream& stream, u32* hashValue, std::string* des
     if (!stream || version != Version)
         return false;
 
-    constexpr u32 Chunk = 4096;
-    char          buf[Chunk];
-
-    desc->clear();
-    for (u32 remaining = size; remaining > 0;)
-    {
-        const u32 want = std::min(remaining, Chunk);
-        stream.read(buf, want);
-        const u32 got = u32(stream.gcount());
-        desc->append(buf, got);
-        if (got != want)
-            return false;
-        remaining -= want;
-    }
-    return !stream.fail();
+    // Skip the net description
+    stream.ignore(size);
+    return stream.good();
 }
 
 
-bool Network::read_parameters(std::istream& stream, std::string& netDescription) {
+bool Network::read_parameters(std::istream& stream) {
     u32 hashValue;
-    if (!read_header(stream, &hashValue, &netDescription))
+    if (!read_header(stream, &hashValue))
         return false;
     if (hashValue != Network::hash)
         return false;
