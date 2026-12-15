@@ -721,6 +721,7 @@ void Search::Worker::do_move(
     pos.do_move(move, givesCheck, dirties, &sharedHistory);
 
     ss.currentMove                   = move;
+    ss.movedPiece                    = pc;
     ss.continuationHistory           = &continuationHistory[ss.inCheck][capture][pc][to];
     ss.continuationCorrectionHistory = &continuationCorrectionHistory[pc][to];
 }
@@ -942,7 +943,7 @@ Value Search::Worker::search(
 
                 // Extra penalty for early quiet moves of the previous ply
                 if (prevSq != SQ_NONE && (ss - 1)->moveCount < 5 && !priorCapture)
-                    update_continuation_histories(ss - 1, pos.piece_on(prevSq), prevSq, -2240);
+                    update_continuation_histories(ss - 1, (ss - 1)->movedPiece, prevSq, -2240);
             }
 
             // Partial workaround for the graph history interaction problem.
@@ -1041,9 +1042,8 @@ Value Search::Worker::search(
     {
         int evalDiff = std::clamp(-staticEvalDiff, -191, 177) + 60;
         mainHistory[~us][(ss - 1)->currentMove.raw()] << evalDiff * 10;
-        if (!ttHit && type_of(pos.piece_on(prevSq)) != PAWN
-            && (ss - 1)->currentMove.type_of() != PROMOTION)
-            sharedHistory.pawn_entry(pos)[pos.piece_on(prevSq)][prevSq] << evalDiff * 14;
+        if (!ttHit && type_of((ss - 1)->movedPiece) != PAWN)
+            sharedHistory.pawn_entry(pos)[(ss - 1)->movedPiece][prevSq] << evalDiff * 14;
     }
 
 
@@ -1666,13 +1666,13 @@ moves_loop:  // When in check, search starts here
         // multipliers larger than 900
         const int scaledBonus = std::min(148 * depth - 83, 1217) * bonusScale;
 
-        update_continuation_histories(ss - 1, pos.piece_on(prevSq), prevSq,
+        update_continuation_histories(ss - 1, (ss - 1)->movedPiece, prevSq,
                                       scaledBonus * 286 / 16384);
 
         mainHistory[~us][(ss - 1)->currentMove.raw()] << scaledBonus * 212 / 32768;
 
-        if (type_of(pos.piece_on(prevSq)) != PAWN && (ss - 1)->currentMove.type_of() != PROMOTION)
-            sharedHistory.pawn_entry(pos)[pos.piece_on(prevSq)][prevSq] << scaledBonus * 329 / 8192;
+        if (type_of((ss - 1)->movedPiece) != PAWN)
+            sharedHistory.pawn_entry(pos)[(ss - 1)->movedPiece][prevSq] << scaledBonus * 329 / 8192;
     }
 
     // Bonus for the prior capture that caused the fail low
@@ -2065,7 +2065,7 @@ void update_all_stats(const Position& pos,
     // Extra penalty for a quiet early move that was not a TT move in
     // previous ply when it gets refuted.
     if ((ss - 1)->moveCount == 1 + (ss - 1)->ttHit && !pos.captured_piece())
-        update_continuation_histories(ss - 1, pos.piece_on(prevSq), prevSq, -malus * 704 / 1024);
+        update_continuation_histories(ss - 1, (ss - 1)->movedPiece, prevSq, -malus * 704 / 1024);
 
     // Decrease stats for all non-best capture moves
     for (const Move move : capturesSearched)
