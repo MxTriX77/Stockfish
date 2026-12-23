@@ -1015,28 +1015,22 @@ Value Search::Worker::search(
                     update_continuation_histories(ss - 1, pos.piece_on(prevSq), prevSq, -2240);
             }
 
-            // Partial workaround for the graph history interaction problem.
-            // For high rule50 counts don't produce transposition table cutoffs.
-            if (pos.rule50_count() < 96)
+            if (depth >= 7 && ttData.move && pos.legal(ttData.move) && !is_decisive(ttData.value))
             {
-                if (depth >= 7 && ttData.move && pos.legal(ttData.move)
-                    && !is_decisive(ttData.value))
-                {
-                    pos.do_move(ttData.move);
-                    Key nextPosKey                             = pos.key();
-                    auto [ttHitNext, ttDataNext, ttWriterNext] = tt.probe(nextPosKey);
-                    pos.undo_move(ttData.move);
+                pos.do_move(ttData.move);
+                Key nextPosKey                             = pos.key();
+                auto [ttHitNext, ttDataNext, ttWriterNext] = tt.probe(nextPosKey);
+                pos.undo_move(ttData.move);
 
-                    // Check that the ttValue after the tt move would also trigger a cutoff
-                    if (!is_valid(ttDataNext.value))
-                        return ttData.value;
+                // Check that the ttValue after the tt move would also trigger a cutoff
+                if (!is_valid(ttDataNext.value))
+                    return ttData.value;
 
-                    if ((ttData.value >= beta) == (-ttDataNext.value >= beta))
-                        return ttData.value;
-                }
-                else
+                if ((ttData.value >= beta) == (-ttDataNext.value >= beta))
                     return ttData.value;
             }
+            else
+                return ttData.value;
         }
         // Case B: No cutoff, but depth was sufficient, so the bound points the wrong way.
         else if (depth > 5)

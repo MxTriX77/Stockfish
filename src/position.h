@@ -312,9 +312,14 @@ inline Bitboard Position::check_squares(PieceType pt) const { return st->checkSq
 
 inline Key Position::key() const { return adjust_key50(st->key); }
 
+// Partial workaround for the graph history interaction problem: the 50-move
+// counter goes into the key, in steps of 8 to keep most transpositions, and
+// with its exact value close to the draw.
 template<bool AfterMove>
 inline Key Position::adjust_key50(Key k) const {
-    return st->rule50 < 14 - AfterMove ? k : k ^ make_key((st->rule50 - (14 - AfterMove)) / 8) << 1;
+    const int r50 = st->rule50 + AfterMove;
+
+    return r50 < 14 ? k : k ^ make_key(r50 < 96 ? (r50 - 14) / 8 : r50) << 1;
 }
 
 inline Key Position::pawn_key() const { return st->pawnKey ^ sideToMove; }
