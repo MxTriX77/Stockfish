@@ -79,11 +79,10 @@ constexpr auto init_threat_luts() {
 
         for (Piece attacked : AllPieces)
         {
-            bool      enemy        = (attacker ^ attacked) == 8;
             PieceType attackedType = type_of(attacked);
 
-            int  map           = FullThreats::map[attackerType - 1][attackedType - 1];
-            bool semi_excluded = attackerType == attackedType && (enemy || attackerType != PAWN);
+            int       map           = FullThreats::map[attackerType - 1][attackedType - 1];
+            bool      semi_excluded = attackerType == attackedType;
             IndexType feature =
               cumulativeOffset
               + (color_of(attacked) * (validTargets / 2) + map) * cumulativePieceOffset;

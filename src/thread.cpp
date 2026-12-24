@@ -255,9 +255,6 @@ void ThreadPool::set(const NumaConfig&                           numaConfig,
 
 // Sets threadPool data to initial values
 void ThreadPool::clear() {
-    if (threads.empty())
-        return;
-
     for (auto&& th : threads)
         th->clear_worker();
 
@@ -290,7 +287,7 @@ void ThreadPool::start_thinking(const OptionsMap&  options,
 
     main_manager()->stopOnPonderhit = stop = false;
     main_manager()->ponder                 = limits.ponderMode;
-    main_manager()->callsCnt               = 0;
+    main_manager()->callsCnt               = limits.nodes ? 0 : 512;
 
     increaseDepth = true;
 

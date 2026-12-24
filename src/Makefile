@@ -478,8 +478,10 @@ endif
 ### ==========================================================================
 
 ### 3.1 Selecting compiler (default = gcc)
-ifeq ($(MAKELEVEL),0)
+ifeq ($(origin ENV_CXXFLAGS),undefined)
        export ENV_CXXFLAGS := $(CXXFLAGS)
+endif
+ifeq ($(origin ENV_LDFLAGS),undefined)
        export ENV_LDFLAGS := $(LDFLAGS)
 endif
 
@@ -945,7 +947,7 @@ ifeq ($(debug),no)
 			else
 				CXXFLAGS += -flto -flto-partition=balanced
 			endif
-			LDFLAGS += $(CXXFLAGS) -flto=jobserver
+			LDFLAGS += $(CXXFLAGS) -flto=auto
 		else
 			CXXFLAGS += -flto=full
 			LDFLAGS += $(CXXFLAGS)
@@ -1535,7 +1537,7 @@ profile-build: UOBJ_TGT := universal-object-pgo
 profile-build: $(UNIVERSAL_EXE)
 
 # Download nnue files once in src/ (reused by every sub-arch via --embed-dir).
-$(NET_SENTINEL): | $(TEMP_DIR)
+$(NET_SENTINEL): evaluate.h | $(TEMP_DIR)
 	@cd "$(CURDIR)" && "$(SHELL)" ../scripts/net.sh $(EMBED_DIR_SUPPORTED)
 	@touch $@
 
@@ -1550,7 +1552,7 @@ $(UNIVERSAL_ENTRY_OBJ): $(UNIVERSAL_ENTRY_SRC) $$(call check_force,$$(call cmd_r
 # Symlink tracked top-level items from src/ into temp_builds/<arch>/.
 slice_links = $(addprefix $(@D)/,$(TRACKED_TOP))
 missing_slice_links = $(filter-out $(wildcard $(slice_links)),$(slice_links))
-$(TEMP_DIR)/%/.setup: Makefile $$(if $$(missing_slice_links),FORCE) | $(TEMP_DIR)
+$(TEMP_DIR)/%/.setup: Makefile $(SRCS) $(HEADERS) $$(if $$(missing_slice_links),FORCE) | $(TEMP_DIR)
 	@if [ -d "$(@D)" ]; then \
 		find "$(@D)" -type l -exec rmdir {} + 2>/dev/null || true; \
 		rm -rf "$(@D)"; \

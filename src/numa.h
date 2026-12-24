@@ -1139,6 +1139,11 @@ class NumaConfig {
 
 #endif
 
+        // The system may report no processors, e.g. Wine before version 12 does not
+        // implement GetNumaProcessorNodeEx. Assume a single NUMA node in that case.
+        if (cfg.nodes.empty())
+            cfg = NumaConfig();
+
         return cfg;
     }
 

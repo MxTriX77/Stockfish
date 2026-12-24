@@ -278,6 +278,25 @@ class TestInteractive(metaclass=OrderedClassMembers):
         assert nodes and max(nodes) < 10, nodes
         self.stockfish.send_command(f"setoption name Threads value {get_threads()}")
 
+    # Without a node limit the clock must not stop the search at its first node
+    def test_go_movetime_1(self):
+        self.stockfish.send_command("setoption name Threads value 1")
+        self.stockfish.send_command("ucinewgame")
+        self.stockfish.send_command("position startpos")
+        # Illegal searchmoves are skipped, but checking 10000 of them takes over 1 ms
+        self.stockfish.send_command("go movetime 1 searchmoves" + " a1a1" * 10000)
+
+        nodes = []
+
+        def check_nodes(output):
+            if match := re.search(r" nodes (\d+)", output):
+                nodes.append(int(match.group(1)))
+            return output.startswith("bestmove")
+
+        self.stockfish.check_output(check_nodes)
+        assert nodes and min(nodes) > 1, nodes
+        self.stockfish.send_command(f"setoption name Threads value {get_threads()}")
+
     def test_ucinewgame_and_startpos_moves(self):
         self.stockfish.send_command("ucinewgame")
         self.stockfish.send_command("position startpos moves e2e4 e7e6")
@@ -378,6 +397,28 @@ class TestInteractive(metaclass=OrderedClassMembers):
             return False
 
         self.stockfish.check_output(callback)
+
+    # With nodestime a movetime of 100 is a budget of 100 nodes, so this does not depend
+    # on machine speed. The first iteration that reaches the limit has to be the last.
+    def test_go_movetime_checked_every_iteration(self):
+        self.stockfish.send_command("setoption name Threads value 1")
+        self.stockfish.send_command("setoption name nodestime value 1")
+        self.stockfish.send_command("ucinewgame")
+        self.stockfish.send_command("position startpos")
+        self.stockfish.send_command("go movetime 100")
+
+        late = set()
+
+        def check_nodes(output):
+            match = re.search(r" nodes (\d+)", output)
+            if match and int(match.group(1)) >= 100:
+                late.add(int(match.group(1)))
+            return output.startswith("bestmove")
+
+        self.stockfish.check_output(check_nodes)
+        assert len(late) == 1, late
+        self.stockfish.send_command("setoption name nodestime value 0")
+        self.stockfish.send_command(f"setoption name Threads value {get_threads()}")
 
     # Regression test for https://github.com/official-stockfish/Stockfish/pull/7398:
     # if `stop` arrives before the first iteration starts, every info line is still
@@ -1273,6 +1314,10 @@ class TestBenchFile(metaclass=OrderedClassMembers):
         self._bench("empty.epd", "")
         assert self.stockfish.process.returncode == 0
 
+    def test_blank_lines(self):
+        self._bench("blank.epd", "4k3/8/4K3/8/8/8/8/8 w - - 0 1\r\n\r\n \n")
+        assert self.stockfish.process.returncode == 0
+
     def test_malformed_fen(self):
         self._bench("bad.epd", "not a valid fen\n", expect_failure=True)
         assert self.stockfish.process.returncode != 0
@@ -1336,6 +1381,9 @@ if __name__ == "__main__":
 
     if args.suites:
         wanted = {s.strip() for s in args.suites.split(",")}
+        unknown = wanted - {suite.__name__ for suite in suites}
+        if unknown:
+            sys.exit(f"Unknown test suites: {', '.join(sorted(unknown))}")
         suites = [suite for suite in suites if suite.__name__ in wanted]
 
     # Each test suite will be run inside a temporary directory

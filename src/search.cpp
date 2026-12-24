@@ -512,10 +512,11 @@ bool Search::Worker::iterative_deepening() {
             // Reset UCI info selDepth for each depth and each PV line
             selDepth = 0;
 
-            seekMate = tbConfig.rootInTB
-                       ? is_decisive(rootMoves[pvIdx].tbScore)
-                       : rootMoves[pvIdx].previousScore != -VALUE_INFINITE
-                           && std::abs(rootMoves[pvIdx].previousScore) >= seekMateThreshold;
+            seekMate = limits.mate
+                    || (tbConfig.rootInTB
+                          ? is_decisive(rootMoves[pvIdx].tbScore)
+                          : rootMoves[pvIdx].previousScore != -VALUE_INFINITE
+                              && std::abs(rootMoves[pvIdx].previousScore) >= seekMateThreshold);
 
             search_aspiration_window(ss, multiPV, searchAgainCounter);
 
@@ -656,6 +657,11 @@ bool Search::Worker::iterative_deepening() {
             else
                 threads.increaseDepth = mainThread->ponder || elapsedTime <= totalTime * 0.50;
         }
+
+        // Check movetime here as well: extending a tablebase PV takes time but no nodes,
+        // so check_time() may notice the limit several iterations late.
+        if (limits.movetime && !mainThread->ponder && elapsed() >= limits.movetime)
+            threads.stop = true;
 
         mainThread->iterValue[iterIdx] = rootMoves[0].score;
         iterIdx                        = (iterIdx + 1) & 3;

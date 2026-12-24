@@ -139,7 +139,6 @@ Engine::Engine(std::optional<std::filesystem::path> path) :
       }));
 
     resize_threads();
-    dirty = false;
 }
 
 std::variant<u64, PositionSetError>
@@ -236,7 +235,6 @@ bool Engine::set_numa_config_from_option(const std::string& o) {
 
     // Force reallocation of threads in case affinities need to change.
     resize_threads();
-    threads.ensure_network_replicated();
     return true;
 }
 
@@ -328,6 +326,10 @@ LargePagePtr<Eval::NNUE::Network> Engine::get_default_network() {
 }
 
 void Engine::load_network(const std::filesystem::path& file) {
+    // Loading also clears the histories, so only skip it if they are clear already
+    if (!dirty && networkFile.current == file)
+        return;
+
     network.modify_and_replicate(
       [this, &file](NN::Network& network_) { network_.load(binaryDirectory, file, networkFile); });
     threads.clear();
