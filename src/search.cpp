@@ -1920,8 +1920,7 @@ Value Search::Worker::qsearch(Position& pos, Stack* ss, Value alpha, Value beta)
         // Only check for stalemate under specific conditions
         Color us = pos.side_to_move();
         if (!(pawn_single_push_bb(us, pos.pieces(us, PAWN)) & ~pos.pieces())
-            && !pos.non_pawn_material(us) && type_of(pos.captured_piece()) >= KNIGHT
-            && !MoveList<ALL>(pos).size())
+            && !pos.non_pawn_material(us) && !MoveList<ALL>(pos).size())
             bestValue = VALUE_DRAW;
     }
 
